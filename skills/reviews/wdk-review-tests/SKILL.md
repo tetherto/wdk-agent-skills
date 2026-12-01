@@ -124,19 +124,24 @@ If a test file targets an internal utility (e.g., `src/memory-safe/`, `src/multi
 
 ---
 
-### R5. Assert specific error messages
+### R5. Assert the error class, reason, and message
 
-When testing that a method throws, always include the expected message. Bare `.toThrow()` doesn't verify the right error was thrown.
+When testing that a method throws, assert the error's class, its `reason` when the class takes one, and its message. Bare `.toThrow()` doesn't verify the right error was thrown, and a message alone doesn't catch the wrong class or reason, which are what callers handle.
 
 **Violation:**
 ```javascript
 await expect(account.send(opts)).rejects.toThrow()
+await expect(account.send(opts)).rejects.toThrow('Insufficient balance')   // message only
 ```
 
 **Correct:**
 ```javascript
-await expect(account.send(opts)).rejects.toThrow('Insufficient balance')
-await expect(account.send(opts)).rejects.toThrow(/Insufficient/)   // regex for long messages
+const promise = account.send(opts)
+await expect(promise).rejects.toBeInstanceOf(TransactionError)
+await expect(promise).rejects.toMatchObject({
+  reason: TransactionErrorReason.INSUFFICIENT_BALANCE,
+  message: expect.stringMatching(/Insufficient/)   // or the exact message
+})
 ```
 
 ---
@@ -328,7 +333,7 @@ Implement test doubles for interfaces as plain dummy classes (`class DummySigner
 2. **Mock boundaries** — only external-facing methods mocked; pure functions use real implementations (R9).
 3. **Test isolation** — each test exercises one method, and duplicate tests / subsumed assertions are removed (R3); hooks don't call the SUT (R8); state reset per-test.
 4. **Public API only** — no tests of internals; no access to `_private` properties (R4).
-5. **Errors** — `.rejects.toThrow()` always includes a message or regex (R5).
+5. **Errors** — every rejection asserts the error class, its `reason` when the class takes one, and its message (R5).
 6. **Return-value coverage** — every relevant field on returned objects is asserted (R6).
 7. **Equality** — `toBe` for primitives, `toEqual` only for deep objects/arrays (R7).
 8. **Coverage** — every new public method has tests (R10); parameter variants and edge cases covered, but nothing beyond the documented contract (R11).

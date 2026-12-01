@@ -23,6 +23,7 @@ npx skills add tetherto/wdk-agent-skills -g \
   --skill wdk-review-module \
   --skill wdk-review-jsdocs \
   --skill wdk-review-dts \
+  --skill wdk-review-errors \
   --skill wdk-review-tests
 ```
 

@@ -81,12 +81,19 @@ async sendTransaction (tx) {
       })
     }
 
+    if (isError(error, 'CALL_EXCEPTION')) {
+      throw new TransactionError('The transaction reverted.', {
+        reason: 'REVERTED',   // no TransactionErrorReason value fits yet
+        cause: error
+      })
+    }
+
     throw error
   }
 }
 ```
 
-Always pass the original error as `cause` when translating, and always set `reason` on every error class that takes one, using a value from its matching `<Name>ErrorReason` enum: `ProviderError`, `TransactionError`, and `TransferError` among the wallet errors, and every operation error among the protocol errors (`SwapError`, `BridgeError`, `SupplyError`, `WithdrawError`, `BorrowError`, `RepayError`, `BuyError`, `SellError`, `SwidgeError`, `SdaError`). The table above marks every error that takes a `reason`.
+Always pass the original error as `cause` when translating, and always set `reason` on every error class that takes one, using a value from its matching `<Name>ErrorReason` enum: `ProviderError`, `TransactionError`, and `TransferError` among the wallet errors, and every operation error among the protocol errors (`SwapError`, `BridgeError`, `SupplyError`, `WithdrawError`, `BorrowError`, `RepayError`, `BuyError`, `SellError`, `SwidgeError`, `SdaError`). The table above marks every error that takes a `reason`. When no value in the enum fits, pass a descriptive `UPPER_SNAKE_CASE` string, such as `'REVERTED'`, until the enum gains one. Never leave `reason` unset.
 
 ---
 
@@ -96,11 +103,12 @@ For every call into an external module (SDKs, RPC clients, `ethers`, `fetch`, et
 
 Translate selectively: match on the error's class or code and re-throw what you didn't match. A blanket `catch` that converts every error into one declared error also converts bugs into contract errors and hides them (see E3).
 
+A revert maps to the method's operation error: `TransactionError` for wallet methods, or the protocol's own error (`SwapError`, `BridgeError`, …) for protocol methods. Use a reason from E1.
+
 **Violation:**
 ```javascript
 async getBalance () {
-  const res = await fetch(`${this._url}/balance/${address}`)   // network errors escape as TypeError
-  ...
+  return await this._provider.getBalance(await this.getAddress())   // ethers errors escape as-is
 }
 
 async quoteSwap (options) {
@@ -115,13 +123,19 @@ async quoteSwap (options) {
 **Correct:**
 ```javascript
 async getBalance () {
-  let res
   try {
-    res = await fetch(`${this._url}/balance/${address}`)
+    return await this._provider.getBalance(await this.getAddress())
   } catch (error) {
-    throw new ProviderError('Failed to connect to the provider.', { reason: ProviderErrorReason.NETWORK_ERROR, cause: error })
+    if (isError(error, 'TIMEOUT')) {
+      throw new ProviderError('The provider timed out.', { reason: ProviderErrorReason.REQUEST_TIMEOUT, cause: error })
+    }
+
+    if (isError(error, 'SERVER_ERROR')) {
+      throw new ProviderError('The provider failed to respond.', { reason: ProviderErrorReason.INTERNAL_SERVER_ERROR, cause: error })
+    }
+
+    throw error
   }
-  ...
 }
 
 async quoteSwap (options) {
@@ -222,7 +236,7 @@ async getTokenBalance (tokenAddress) {
 
 ### E6. Never declare `NotImplementedError` or `AssertionError` in `@throws`
 
-These are special errors that are not part of any method's contract. `NotImplementedError` signals a missing override; `AssertionError` signals a bug in our implementation. Neither is something a consumer should ever handle, so neither may appear in a `@throws` tag — in interfaces, abstract classes, or implementations.
+These are special errors that are not part of any method's contract. `NotImplementedError` signals a missing override; `AssertionError` signals a bug in our implementation. Neither is something a consumer should ever handle, so neither may appear in a `@throws` tag — in interfaces, abstract classes, or implementations. The same goes for external errors left to propagate under E3: they surface only when our implementation is wrong, so they are not documented either.
 
 ```javascript
 @throws {NotImplementedError} If the method is not implemented.            // wrong — remove
