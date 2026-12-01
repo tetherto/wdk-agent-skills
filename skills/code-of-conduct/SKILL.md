@@ -179,14 +179,18 @@ export default class WalletAccountReadOnlyTon {
      *
      * @param {string} tokenAddress - The smart contract address of the token.
      * @returns {Promise<bigint>} The token balance (in base unit).
+     * @throws {ValueError} If the token's address is not valid.
      */
     async getTokenBalance (tokenAddress) {
-        // Bad: the contract of the 'getTokenBalance' method defines the 'tokenArgument' as a string.
-        // Since we do not implement defensive programming, we should assume that its value is always
-        // valid and of the correct type. For this reason, there's no real need to check for nullability
-        // or that its type is actually 'string'. 
+        // Bad: the contract of the 'getTokenBalance' method types 'tokenAddress' as a string, so
+        // assume it is one. There's no need to check for nullability or that its type is 'string'.
         if (!tokenAddress || typeof tokenAddress !== 'string') {
             throw new Error('Invalid value for the token address.')
+        }
+
+        // Good: the contract declares a 'ValueError' for an invalid address, so this check is required.
+        if (!isValidAddress(tokenAddress)) {
+            throw new ValueError(`'${tokenAddress}' is not a valid token address.`)
         }
 
         [...]
