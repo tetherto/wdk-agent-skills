@@ -51,9 +51,9 @@ When a module extends another WDK module's public types, re-export those types f
 
 ---
 
-### TD5. Export custom error types from both `index.js` and `types/`
+### TD5. Export every error the public API can throw from both `index.js` and `types/`
 
-Custom error classes must be exported from `index.js` and have corresponding declarations in `types/`. Consumers need to catch and type-check errors.
+Every error class that the module's public API can throw must be exported from `index.js` and have a corresponding declaration in `types/`. This includes the module's own error classes and the `@tetherto/wdk-wallet` errors it throws, which are re-exported. Consumers need to catch and type-check errors, and should be able to import every name from the module alone, without a direct dependency on `@tetherto/wdk-wallet`.
 
 ---
 
@@ -89,7 +89,7 @@ After resolving review feedback that touches JSDoc or type annotations, hand-edi
 ## Review Workflow
 
 1. **Never regenerate** — do not run `npm run build:types` (`tsc`). Hand-edit the affected `.d.ts` files so they reflect the JSDoc/type changes, touching only the declarations that actually changed, and commit them alongside the source changes (TD1, TD9).
-2. **Public types exported** — every new public `@typedef` appears in `types/index.d.ts` and is re-exported from `index.js`; parent-module types are re-exported from child modules; and custom error classes are exported from both `index.js` and `types/` (TD2–TD5).
+2. **Public types exported** — every new public `@typedef` appears in `types/index.d.ts` and is re-exported from `index.js`; parent-module types are re-exported from child modules; and every error class the public API can throw, own or from `@tetherto/wdk-wallet`, is exported from both `index.js` and `types/` (TD2–TD5).
 3. **Internal types excluded** — types for internal modules (prefixed with `_`, inside `src/internal/`) must never appear in the public `types/` output; mark them `@internal` and never hand-write declarations for them (TD6).
 4. **Interface / abstract emission** — confirm `@interface` classes are declared as `interface` (not `class`) and `@abstract` classes as `abstract class` in the `.d.ts` (TD7, TD8).
 5. **Diff and audit** — diff the `types/` folder against its previous state and review every edit for correctness; treat every removed declaration as a possible public-API regression until you have confirmed the removal is intentional.

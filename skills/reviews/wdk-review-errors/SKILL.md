@@ -27,7 +27,7 @@ The rules are repository-agnostic. No WDK module is a "golden reference" — app
 
 Breaking an error contract violates the Liskov Substitution Principle (LSP): a consumer written against the interface catches exactly the errors the interface declares, so any other error an implementation throws escapes that handling. Treat E1 and E5 violations as **critical** bugs.
 
-To review a method, always open its definition in the super-class first and compare the implementation against it — never against another implementation. The definitions are in the installed `node_modules/@tetherto/wdk-wallet/src/`: `wallet-account-read-only.js`, `wallet-account.js`, and `wallet-manager.js` for wallets, and `protocols/<type>-protocol.js` (for example `protocols/swidge-protocol.js`) for protocols. The error classes are in `errors.js` and `protocols/errors.js`.
+To review a method, always open its definition in the super-class first and compare the implementation against it — never against another implementation. The contract is the latest `@tetherto/wdk-wallet` release (`npm view @tetherto/wdk-wallet version`). If the installed copy in `node_modules` is that version, read it there; otherwise download the latest release to a scratch directory (for example with `npm pack @tetherto/wdk-wallet@<version>`), read it there, and note the installed version in the summary. The definitions are in its `src/` directory: `wallet-account-read-only.js`, `wallet-account.js`, and `wallet-manager.js` for wallets, and `protocols/<type>-protocol.js` (for example `protocols/swidge-protocol.js`) for protocols. The error classes are in `errors.js` and `protocols/errors.js`.
 
 ---
 
@@ -41,7 +41,7 @@ All errors extend `WdkError`. Throwing a **sub-class** of a declared error satis
 | `@tetherto/wdk-wallet/protocols` | `AccountRequiredError`, `ReadOnlyAccountRequiredError`, `SwapError` (with `SwapErrorReason`), `BridgeError` (with `BridgeErrorReason`), `SupplyError` (with `SupplyErrorReason`), `WithdrawError` (with `WithdrawErrorReason`), `BorrowError` (with `BorrowErrorReason`), `RepayError` (with `RepayErrorReason`), `BuyError` (with `BuyErrorReason`), `SellError` (with `SellErrorReason`), `SwidgeError` (with `SwidgeErrorReason`), `SdaError` (with `SdaErrorReason`) |
 | Special (see E6–E8) | `NotImplementedError`, `AssertionError` |
 
-This table is a snapshot — the installed `errors.js` files are authoritative.
+This table is a snapshot — the `errors.js` files of the latest release are authoritative.
 
 ---
 
@@ -49,7 +49,7 @@ This table is a snapshot — the installed `errors.js` files are authoritative.
 
 ### E1. Only throw errors declared in the super-class `@throws` (or their sub-classes)
 
-A method may throw only the errors listed in the `@throws` tags of its definition in the super-class, or errors whose class extends one of them. Throwing anything else — a generic `Error`, a `TypeError`, a raw error from an external library, or a `WdkError` the super-class doesn't declare — is a **critical** LSP violation. The same applies to the method's own `@throws` tags: an implementation must never declare an error that is not in the super-class contract.
+A method may throw only the errors listed in the `@throws` tags of its definition in the super-class, or errors whose class extends one of them. Throwing anything else — a generic `Error`, a `TypeError`, a raw error from an external library, or a `WdkError` the super-class doesn't declare — is a **critical** LSP violation. The same applies to the method's own `@throws` tags: an implementation must never declare an error that is not in the super-class contract. A module's own error classes therefore extend a declared error, not `WdkError` directly: a method whose contract declares `SwidgeError` may throw a `FooExecutionError extends SwidgeError`.
 
 **Violation** (`WalletAccountEvm.sendTransaction` in wdk-wallet-evm — `IWalletAccount.sendTransaction` declares no `@throws {Error}`):
 ```javascript
@@ -211,6 +211,8 @@ Also flag the inverse inconsistency: an error the body can throw (directly or by
 ### E5. Narrowing must never change the method's behavior
 
 An error may be excluded only when the condition that triggers it cannot arise in the implementation. Replacing a declared error with a different outcome — returning `0`, `0n`, `null`, `false`, an empty array, or silently ignoring the condition — changes the method's behavior and violates LSP, even if it looks like a purely semantic change. This is a **critical** violation.
+
+Fee caps follow the same rule. If the contract declares `MaximumFeeExceededError` for a method, the implementation must throw it whenever the caller has set a fee cap and the costs exceed it. The condition can't arise when no cap is set, so the error is thrown only then; document that in the method's `@throws`.
 
 **Violation** (`getTokenBalance` declares `@throws {ValueError} If the token's address is not valid.`):
 ```javascript
