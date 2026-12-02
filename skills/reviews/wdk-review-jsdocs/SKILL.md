@@ -668,6 +668,46 @@ If methods no longer accept a type, marking the old type `@deprecated` doesn't a
 
 ---
 
+### R36. Document what user-implemented interfaces are handed
+
+When a module defines an interface for callers to implement (a coordinator, signer, client, or provider), each method's JSDoc states the format of every value the module passes in (shape, encoding, and length where it matters) and what the implementation must do with it. Never call a value opaque if the implementation has to read it.
+
+A change to anything the module hands an implementer breaks every existing implementation, even when no type changes. Update the interface's JSDoc and `.d.ts` (TD1) in the same change, and treat it as a breaking change that needs migration steps (`wdk-review-module` checks for them). When reviewing, look for such changes where the module calls the interface: the interface's own file may not be in the diff.
+
+**Violation:**
+```javascript
+/**
+ * Submits a new transaction proposal so the other owners can confirm it.
+ *
+ * @param {string} proposalId - The proposal's identifier.
+ * @param {TProposal} proposal - The signed transaction proposal to share. Opaque to the coordinator.
+ * @returns {Promise<void>}
+ */
+async submitProposal (proposalId, proposal) { ... }
+```
+The coordinator has to read the proposer's signature out of `proposal` to record the first confirmation, so the proposal is not opaque, and nothing says what the signature looks like.
+
+**Correct:**
+```javascript
+/**
+ * Submits a new transaction proposal so the other owners can confirm it.
+ *
+ * @param {string} proposalId - The proposal's identifier.
+ * @param {TProposal} proposal - The signed transaction proposal to share. Persist it so `getProposal` can return
+ *   it intact, and store `userOperation.signature` (the proposer's 65-byte signature over the proposal id, the
+ *   same format `confirmProposal` receives) as its first confirmation.
+ * @returns {Promise<void>}
+ */
+async submitProposal (proposalId, proposal) { ... }
+```
+
+A value passed on its own states its encoding:
+```javascript
+@param {string} signature - The member's signature over the bundle, base58 encoded.
+```
+
+---
+
 ## Review Workflow
 
 1. **JSDoc structure** — every block starts with a description (R1); `{Object}` not `{object}` (R2); no blank line before declaration (R21).
@@ -676,7 +716,7 @@ If methods no longer accept a type, marking the old type `@deprecated` doesn't a
 4. **Inheritance** — overrides have full JSDoc (R8); `@implements` vs `@extends` (R9); `@abstract`/`@interface` (R19).
 5. **Imports** — `@typedef {import(...)}` not runtime imports (R10); short aliases not inline paths (R11); no unused imports (R24).
 6. **Type annotations** — canonical type syntax (R12); precision ladder (R13); SDK types preferred (R14, R15); discriminated unions (R20); typedef for structured returns (R22); typedef for inline `@type` on properties (R25); `undefined` not `null` for cached props (R26); `Pick<Config>` not `Partial<Config>` (R31); flexible numeric/chain-id inputs (R33); brackets vs `| undefined` on positional params (R34).
-7. **Completeness** — meaningful, behaviorally accurate descriptions on every documented field (R28); concise, purposeful descriptions (R32); `| null` when applicable (R16); one `@throws` per condition (R17); `@see` for docs (R18).
+7. **Completeness** — meaningful, behaviorally accurate descriptions on every documented field (R28); concise, purposeful descriptions (R32); `| null` when applicable (R16); one `@throws` per condition (R17); `@see` for docs (R18); what user-implemented interfaces are handed (R36).
 8. **Naming** — no impl-detail prefixes (R29); SDK-aligned casing (R30); overload-specific param names (R27).
 
 > The `.d.ts` maintenance rules (TD1–TD9) live in the companion skill **wdk-review-dts**; run it whenever a change touches `types/`.
