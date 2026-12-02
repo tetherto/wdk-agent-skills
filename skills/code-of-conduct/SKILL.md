@@ -1,6 +1,6 @@
 ---
 name: code-of-conduct
-description: Code of conduct that contributors — including AI coding assistants — MUST follow when writing, modifying, or reviewing code for any Tether Wallet Development Kit (WDK) module (wallets, protocols, core). Covers project workflow (atomic single-feature pull requests, design-before-implementation specs), code quality (avoid code smells, never violate S.O.L.I.D. principles, document every public/protected component, use narrow types, avoid defensive programming), and testing (arrange-act-assert, test only the public API, assert real values not patterns, define jest mocks at the top level, mock all external-service dependencies).
+description: Code of conduct that contributors — including AI coding assistants — MUST follow when writing, modifying, or reviewing code for any Tether Wallet Development Kit (WDK) module (wallets, protocols, core). Covers project workflow (atomic single-feature pull requests, design-before-implementation specs), code quality (avoid code smells, never violate S.O.L.I.D. principles, document every public/protected component, use narrow types, avoid defensive programming), and testing (arrange-act-assert, test only the public components of the public API, assert real values not patterns, define jest mocks at the top level, mock all external-service dependencies).
 ---
 
 # WDK Code of Conduct
@@ -24,7 +24,7 @@ Rules are grouped by prefix: **P** = project & workflow, **C** = code, **T** = t
 | [C004](#c004-use-narrow-types-for-properties-and-methods) | Use narrow types for properties and methods |
 | [C005](#c005-avoid-defensive-programming) | Avoid defensive programming |
 | [T001](#t001-follow-the-arrange-act-assert-pattern) | Follow the arrange, act, assert pattern |
-| [T002](#t002-test-only-components-that-are-part-of-the-public-api) | Test only components that are part of the public API |
+| [T002](#t002-test-only-the-public-components-of-the-public-api) | Test only the public components of the public API |
 | [T003](#t003-always-test-against-real-values-not-properties) | Always test against real values, not properties |
 | [T004](#t004-define-and-assign-jest-functions-at-the-top-level-stub-them-in-test-cases) | Define and assign jest functions at the top level, stub them in test cases |
 | [T005](#t005-mock-all-depended-on-components-that-interact-with-external-services) | Mock all depended-on components that interact with external services |
@@ -93,13 +93,13 @@ export default class WalletManagerEvm extends WalletManager {
 
 ### C002: Code should never violate S.O.L.I.D. principles
 
-Know all five **S.O.L.I.D.** principles and make sure your code violates none of them: [Single Responsibility](https://www.brainstobytes.com/the-single-responsibility-principle/), [Open–Closed](https://www.brainstobytes.com/the-open-closed-principle/), [Liskov Substitution](https://www.brainstobytes.com/the-liskov-substitution-principle/), [Interface Segregation](https://www.brainstobytes.com/interface-segregation-principle/), and [Dependency Injection](https://www.brainstobytes.com/dependency-injection/).
+Know all five **S.O.L.I.D.** principles and make sure your code violates none of them: [Single Responsibility](https://www.brainstobytes.com/the-single-responsibility-principle/), [Open–Closed](https://www.brainstobytes.com/the-open-closed-principle/), [Liskov Substitution](https://www.brainstobytes.com/the-liskov-substitution-principle/), [Interface Segregation](https://www.brainstobytes.com/interface-segregation-principle/), and [Dependency Inversion](https://www.brainstobytes.com/dependency-injection/).
 
 ---
 
 ### C003: Provide proper documentation for all public and protected components
 
-Every component that is part of the public API needs proper documentation — **meaningful descriptions and types**. `@protected` members count: protected visibility is part of the public API. Documenting private fields and methods is not as essential, but still a significant readability improvement, especially for complex components.
+Every component that is part of the public API needs proper documentation — **meaningful descriptions and types**. `@protected` members count: protected visibility is part of the public API. So does every component that a public or protected definition references, transitively (e.g., the type of a parameter, and the types of that type's properties). Documenting private fields and methods is not as essential, but still a significant readability improvement, especially for complex components.
 
 #### Example
 
@@ -129,7 +129,7 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
 
 ### C004: Use narrow types for properties and methods
 
-Always extract and use the **narrowest type that fits** a property or method.
+Always extract and use the **narrowest type that fits** a property or method: the narrowest type that still accepts every value the component is defined to handle. A union can be the narrowest type: a method defined to work with both numbers and bigints takes `number | bigint`. Using `any` or `unknown` there would be the violation.
 
 - For a value that can be any type, or whose type is not known, prefer `unknown` over `any`.
 - For an object that should hold arbitrary user-chosen data, use `Record<string, unknown>` instead of `Object`.
@@ -145,6 +145,8 @@ Narrow the `body` field to the types it actually accepts.
 // than providing terrible types to external code, this also moves the effort to check that 'body'
 // actually contains a valid value from the type checker to our code.
 /**
+ * A TON transaction.
+ *
  * @typedef {Object} TonTransaction
  * @property {string} to - The transaction's recipient.
  * @property {number | bigint} value - The amount of tons to send to the recipient (in nanotons).
@@ -154,6 +156,8 @@ Narrow the `body` field to the types it actually accepts.
 
 // Good:
 /**
+ * A TON transaction.
+ *
  * @typedef {Object} TonTransaction
  * @property {string} to - The transaction's recipient.
  * @property {number | bigint} value - The amount of tons to send to the recipient (in nanotons).
@@ -166,7 +170,7 @@ Narrow the `body` field to the types it actually accepts.
 
 ### C005: Avoid defensive programming
 
-Defensive programming means checking that a method's pre-conditions hold before proceeding. The only pre-conditions WDK uses are the **types of a method's arguments**, and you should always assume those are correct — the generated `.d.ts` declarations together with the consumer's type checker already report type errors. Runtime null/type guards on already-typed parameters are redundant; do not write them. Checking a condition the method's `@throws` declares (for example, that a string is a valid address) is not defensive programming: the contract requires it.
+Defensive programming means checking that a method's pre-conditions hold before proceeding. WDK treats the **types of a method's arguments** as its only pre-conditions, and you should always assume those are correct — the `.d.ts` declarations together with the consumer's type checker already report type errors. Runtime null/type guards on already-typed parameters are redundant; do not write them. Checks for conditions the method's contract declares in `@throws` (e.g., an invalid address) are part of its behavior, not pre-conditions, and are required.
 
 #### Example
 
@@ -238,9 +242,11 @@ describe('WalletAccountTron', () => {
 
 ---
 
-### T002: Test only components that are part of the public API
+### T002: Test only the public components of the public API
 
-Unit and integration tests must cover and use **only public-API components**. This hides implementation details, keeps tests passing when internals change, and forces you to test against the specification from the user's point of view. Do not test private members (prefixed with `_`) directly — exercising the public API reaches protected and private code indirectly, so coverage still flows through.
+Unit and integration tests must cover and use **only public components** of the public API. This hides implementation details, keeps tests passing when internals change, and forces you to test against the specification from the user's point of view.
+
+Do not test members prefixed with `_` directly, whether private or protected. Protected members are part of the public API (C003), but public methods call them, so tests of the public methods cover them indirectly. A protected method that no public method calls can't be reached by users, so it isn't worth testing.
 
 #### Example
 
@@ -249,7 +255,7 @@ Do not write a test suite for a private method.
 ```javascript
 describe('WalletAccountTron', () => {
     // Bad: the '_signTransaction' method has private visibility, so it's not part of the public
-    // api and tests should not cover it. Note that by testing methods that are part the public
+    // api and tests should not cover it. Note that by testing methods that are part of the public
     // api, code coverage will indirectly reach protected and private components as well.
     describe('_signTransaction', () => {
         // [...]
@@ -294,14 +300,17 @@ describe('WalletAccountTron', () => {
 
 ### T004: Define and assign jest functions at the top level, stub them in test cases
 
-When a unit test must mock one of the SUT's [depended-on components](http://xunitpatterns.com/DOC.html), **define and assign the jest mock functions at the top level** of the test suite. Because WDK uses ESM, this usually requires jest's [`unstable_mockModule`](https://jestjs.io/docs/ecmascript-modules#module-mocking-in-esm). Configure the **stubs** (return values) only inside `before` hooks or individual test cases. The Assert step must always include assertions that verify each stub was **called with the proper arguments**.
+When a unit test must mock one of the SUT's [depended-on components](http://xunitpatterns.com/DOC.html), **define and assign the jest mock functions at the top level** of the test suite. Because WDK uses ESM, this usually requires jest's [`unstable_mockModule`](https://jestjs.io/docs/ecmascript-modules#module-mocking-in-esm). Configure the **stubs** (return values) only inside `before` hooks or individual test cases. Wiring a mock into the module factory (e.g., a mocked constructor that returns an object holding the mock functions, as in T005) is not stubbing and stays at the top level. The Assert step must always include assertions that verify each stub was **called with the proper arguments**.
 
 #### Example
 
 ```javascript
+import * as tronweb from 'tronweb'
+
 const sendTrxMock = jest.fn()
 
 jest.unstable_mockModule('tronweb', () => ({
+    ...tronweb,
     transactionBuilder: {
         sendTrx: sendTrxMock
     }
@@ -331,6 +340,8 @@ Unit tests must mock **all** the SUT's [depended-on components](http://xunitpatt
 #### Example
 
 ```javascript
+import * as ethers from 'ethers'
+
 const getNetworkMock = jest.fn()
 
 jest.unstable_mockModule('ethers', () => ({
@@ -360,7 +371,7 @@ Before considering any WDK code change complete, confirm:
 
 **Testing**
 - [ ] Tests follow Arrange → Act → Assert (T001)
-- [ ] Only public-API components are tested — no `_private` suites (T002)
+- [ ] Only public components are tested — no suites for `_`-prefixed (private or protected) members (T002)
 - [ ] Assertions compare against real expected values, not patterns or properties (T003)
 - [ ] Jest mock functions defined at the top level, stubbed per test, and asserted with exact arguments (T004)
 - [ ] All external-service dependencies are mocked in unit tests (T005)
