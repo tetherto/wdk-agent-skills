@@ -24,10 +24,10 @@ A claim in a README is not evidence that the code does it. Do not use real funds
 
 - **M1. Run on Bare.** `exports["."].bare` points to an entry that exists and loads `bare-node-runtime`.
 - **M2. Resolve one copy of `@tetherto/wdk-wallet`.** `package.json` declares a version range, not an exact version.
-- **M3. Keep failures distinct.** Invalid input, unsupported operations, missing configuration, and provider failures throw. They never become an empty or successful result, whether by `catch`, early return, or empty stub. WDK errors are reused where one fits, custom errors extend `WdkError`, and each thrown error has `@throws`.
+- **M3. Keep failures distinct.** Invalid input, unsupported operations, missing configuration, missing records, and provider failures throw. They never become an empty or successful result, whether by `catch`, early return, or empty stub; a missing record returns `null` only where the inherited contract says so. WDK errors are reused where one fits, and every thrown error extends `WdkError`, except external errors that can't occur by construction and are left to propagate. An override throws only the errors its super-class definition declares, or their sub-classes (`UnsupportedOperationError` only where declared); a method the module adds may throw any fitting error that extends `WdkError`. Each of these errors has `@throws` (`wdk-review-errors` E1, E3, E6, E7).
 - **M4. Never lose a transaction.** After a submission, every result and error path keeps the transaction identifier and partial-execution details. A failed submission is distinct from an unknown broadcast outcome.
 - **M5. Add, don't redefine.** The module extends the base class for its type in the latest `@tetherto/wdk-wallet` release and implements every required method. Each override keeps the meaning and return shape of its method there.
-- **M6. Export what callers need.** `wdk-review-dts` TD3 and TD4 hold. Thrown errors meet TD5, or their import path is documented.
+- **M6. Export what callers need.** `wdk-review-dts` TD3 and TD4 hold. Every error in `@throws` meets TD5.
 - **M7. Leave secrets and logs to the host.** `grep -rnE "console\.[a-z]+\(" src index.js bare.js` finds nothing. Provider requests and telemetry are disclosed in the README.
 
 ### Protocol modules
@@ -58,11 +58,11 @@ A claim in a README is not evidence that the code does it. Do not use real funds
 
 ### Behavior
 
-- **M17. Tests.** `npm test` passes, `grep -rnE "(test|it)\.todo" tests` finds nothing, and every `@throws` in `src/` has a test.
-- **M18. Main flow.** A test runs the main flow through `@tetherto/wdk` and a real wallet package, with no mocks or sender stubs, on a fork at a known block, or live if the provider can't run on a fork. Give the block height, or the network and transaction hash, for the review request.
+- **M17. Tests.** `npm test` passes, `grep -rnE "(test|it)\.todo" tests` finds nothing, and every `@throws` in `src/` has a test. An inherited `@throws` the module can never throw is removed, not tested (`wdk-review-errors` E4).
+- **M18. Main flow.** A test runs the main flow through `@tetherto/wdk` and a real wallet package, with no mocks or sender stubs, on a fork at a known block, or on an automated live testnet if the chain or provider can't run on a fork, never mainnet (`wdk-review-tests` integration conventions). Give the block height, or the network and transaction hash, for the review request.
 - **M19. Bare runtime.** The same flow runs from the packed Bare entry with `bare <file>`, not through `npm test`, or the README documents an approved waiver. A test that only imports the entry does not count.
 - **M20. Disposal.** If the module holds extra state, tests dispose through both the account and the manager and assert the state is gone.
-- **M21. Companion skills.** Run `wdk-review-jsdocs`, `wdk-review-dts`, and `wdk-review-tests`. Report their violation counts.
+- **M21. Companion skills.** Run `wdk-review-jsdocs`, `wdk-review-dts`, `wdk-review-errors`, and `wdk-review-tests`. Report their violation counts per skill: `wdk-review-jsdocs` and `wdk-review-tests` both number their rules R1, R2, …
 
 ### Documentation
 

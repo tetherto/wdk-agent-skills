@@ -11,7 +11,8 @@ This repository follows the open [Agent Skills](https://agentskills.io/specifica
 | `wdk` | Moved to [`tetherto/wdk-docs`](https://github.com/tetherto/wdk-docs/tree/main/skills/wdk) |
 | `code-of-conduct` | Code of conduct that contributors and AI coding assistants follow when writing, modifying, or reviewing WDK module code |
 | `wdk-review-jsdocs` | Review WDK source files for JSDoc format and type-annotation conventions |
-| `wdk-review-dts` | Review and maintain WDK generated `.d.ts` type definitions |
+| `wdk-review-dts` | Review and maintain WDK `.d.ts` type definitions |
+| `wdk-review-errors` | Review WDK wallet and protocol modules for compliance with the error contracts of their super-classes (`@tetherto/wdk-wallet` or other WDK packages) |
 | `wdk-review-tests` | Review WDK test suites for compliance with established testing conventions |
 | `wdk-review-module` | Pre-review a wallet or protocol module against the [contribution guide](https://docs.wdk.tether.io/tools/create-wdk-module/) |
 
@@ -19,9 +20,11 @@ This repository follows the open [Agent Skills](https://agentskills.io/specifica
 
 ```bash
 npx skills add tetherto/wdk-agent-skills -g \
+  --skill code-of-conduct \
   --skill wdk-review-module \
   --skill wdk-review-jsdocs \
   --skill wdk-review-dts \
+  --skill wdk-review-errors \
   --skill wdk-review-tests
 ```
 

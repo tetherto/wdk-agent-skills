@@ -10,7 +10,7 @@ argument-hint: "[file or directory path to source files]"
 Review the source files at the provided path (or the current project's `src/` directory if none given). Apply all rules below.
 
 For each violation found, report:
-1. **Rule violated** (e.g., R1, R2, TD1, etc.)
+1. **Rule violated** (e.g., R1, R2, etc.)
 2. **File and line**
 3. **The offending code**
 4. **Suggested fix** with corrected code
@@ -31,7 +31,7 @@ The rules are repository-agnostic. No WDK module is a "golden reference" — app
 
 ### R1. Every JSDoc block must start with a plain-text description before any tags
 
-Tags like `@param`, `@returns`, `@type` must not appear before the description.
+Every block that documents a component, `@typedef {Object}` declarations included, starts with a description. Tags like `@param`, `@returns`, `@type` must not appear before it. The only blocks without a description are the minimal `/** @private */` and `/** @internal */` markers (R6) and single-line `@typedef {import(...)}` aliases (R10, R11).
 
 **Violation:**
 ```javascript
@@ -56,14 +56,25 @@ Tags like `@param`, `@returns`, `@type` must not appear before the description.
 ### R2. Use `{Object}` (capitalized) in `@typedef` kind-markers and `@template` constraints, not `{object}`
 
 ```javascript
-/** @typedef {object} GetBalanceResult */     // wrong — use Object as the kind-marker
-/** @typedef {Object} GetBalanceResult */     // correct
+// wrong — use Object as the kind-marker
+/**
+ * The confirmed and unconfirmed balances of an account.
+ *
+ * @typedef {object} GetBalanceResult
+ */
 
-/** @template {object} TSchema */             // wrong
-/** @template {Object} TSchema */             // correct — consistent with all other WDK modules
+// correct
+/**
+ * The confirmed and unconfirmed balances of an account.
+ *
+ * @typedef {Object} GetBalanceResult
+ */
+
+@template {object} TSchema             // wrong
+@template {Object} TSchema             // correct
 ```
 
-This applies only to `@typedef` kind-markers and `@template` constraints. Using `{Object}` as a value type in `@param`, `@property`, `@returns`, or `@type` is forbidden — see R13 (the single-use options-bag pattern in R25 is the one exception).
+This applies only to `@typedef` kind-markers and `@template` constraints. Using `{Object}` as a value type in `@param`, `@property`, `@returns`, or `@type` is forbidden — see R13 (the options-bag pattern in R25 is the only exception).
 
 ---
 
@@ -111,28 +122,34 @@ Drop `@private`; keep the description and `@type`.
 
 ---
 
-### R6. Private members get only `/** @private */` — no full JSDoc
+### R6. Private members are marked `@private`; full documentation is optional but encouraged
 
-Private methods and properties (prefixed with `_`) get a minimal block. Don't document parameters, return types, descriptions, or `@type` for private members.
+Private methods and properties (prefixed with `_`, like protected ones) must carry at least `/** @private */`. Full documentation (description, `@param`, `@returns`, `@type`) is not required, but it is a significant readability improvement — especially for complex components — so never flag it as a violation. When a private member is documented, the block must follow the same rules as public ones (R1, R3, R28, …).
 
-**Violation:**
+**Violation (missing `@private`):**
 ```javascript
-/**
- * Returns the fee estimator for the given bundler URL.
- * @private
- * @param {string} bundlerUrl - The bundler URL.
- * @returns {Promise<FeeEstimator>} The fee estimator.
- */
 async _getFeeEstimator (bundlerUrl) { ... }
 ```
 
-**Correct:**
+**Correct (minimal):**
 ```javascript
 /** @private */
 async _getFeeEstimator (bundlerUrl) { ... }
 ```
 
-Same for private properties: `/** @private */` only, nothing else. Internal (`@internal`) constants and properties likewise don't need full documentation. And never use company- or team-internal jargon (e.g., "Phase 1") anywhere in documentation — every term must make sense outside the organization.
+**Correct (documented):**
+```javascript
+/**
+ * Returns the fee estimator for the given bundler URL.
+ *
+ * @private
+ * @param {string} bundlerUrl - The bundler's URL.
+ * @returns {Promise<FeeEstimator>} The fee estimator configured for the bundler.
+ */
+async _getFeeEstimator (bundlerUrl) { ... }
+```
+
+Internal (`@internal`) constants and properties likewise don't need full documentation. A component that a public or protected definition references is part of the public API, so it can't be internal: flag it. Either make it public and document it fully, or stop referencing it from the public API.
 
 ---
 
@@ -172,7 +189,7 @@ async _buildInitData (config) { ... }
 
 ### R8. Always provide full JSDoc on overridden methods
 
-Copy the parent's JSDoc on the override. Keep the superclass description and only append implementation-specific details after it (e.g., "Establishes the connection to the server. Blockbook is a stateless REST API, so clients don't need to call this method.") — never replace the original description. `tsc` needs JSDoc on the override for accurate `.d.ts` generation. Make documentation more blockchain-specific when possible — add `@example`, narrow return types, clarify behavior.
+Copy the parent's JSDoc on the override. Keep the superclass description and only append implementation-specific details after it (e.g., "Establishes the connection to the server. This client sends stateless REST requests, so the method resolves without opening a connection.") — never replace the original description. Make documentation more blockchain-specific when possible — add `@example`, narrow return types, clarify behavior. Drop any inherited `@throws` tag the implementation can never throw (`wdk-review-errors` E4).
 
 ```javascript
 /**
@@ -181,7 +198,7 @@ Copy the parent's JSDoc on the override. Keep the superclass description and onl
  * @example
  * const account = await wallet.getAccount(1);   // m/44'/60'/0'/0/1
  * @param {number} [index] - The index of the account (default: 0).
- * @returns {Promise<WalletAccountEvm>} The account.
+ * @returns {Promise<WalletAccountEvm>} The EVM account derived at the given index.
  */
 async getAccount (index) { ... }
 ```
@@ -200,22 +217,27 @@ export default class BaseClient extends IElectrumClient { ... }
 
 **Correct:**
 ```javascript
-/** @abstract @implements {IElectrumClient} */
+/**
+ * Base class for the clients that connect to an Electrum server.
+ *
+ * @abstract
+ * @implements {IElectrumClient}
+ */
 export default class BaseClient { ... }
 ```
 
 When the interface is generic, `@implements` must supply the concrete type argument, never the bare name:
 
 ```javascript
-/** @implements {IWalletAccount} */            // wrong — missing generic argument
-/** @implements {IWalletAccount<Cell>} */      // correct
+@implements {IWalletAccount}            // wrong — missing generic argument
+@implements {IWalletAccount<Cell>}      // correct
 ```
 
 ---
 
 ## Type Import/Export Rules
 
-### R10. Import types via single-line `@typedef`; import from `index.js` when available
+### R10. Import types via single-line `@typedef`; local types from their folder's `index.js`, SDK types from the SDK
 
 Don't use runtime `import` statements for type-only imports.
 
@@ -230,7 +252,7 @@ import BaseClient from './transports/client/base-client.js'
 /** @typedef {import('./transports/index.js').IElectrumClient} IElectrumClient */
 ```
 
-Import SDK-originating types directly from the SDK package, never through local module files that merely re-export them:
+Import the module's own types from the `index.js` of their folder when it has one (`./transports/index.js`), not from the file that defines them. Import SDK-originating types, WDK packages included, directly from the SDK package, never through local module files that merely re-export them — the module's root `index.js` too, which re-exports them only for consumers (`wdk-review-dts` TD3, TD4):
 
 ```javascript
 /** @typedef {import('./wallet-account-read-only-evm.js').Authorization} Authorization */   // wrong
@@ -279,9 +301,9 @@ When choosing a type for a property, parameter, or return value, walk this ladde
 1. **A specific named `@typedef`** — preferred whenever the shape is known.
 2. **An SDK type imported via `@typedef`** — when the SDK already publishes the type for the concept.
 3. **`Record<string, unknown>`** — only when the shape is genuinely arbitrary (user-provided metadata blob).
-4. **Bare `Object`** — **forbidden as a value type** in `@param`, `@property`, `@returns`, `@type`. (`@typedef {Object} Foo` is fine — that's the typedef-kind marker, see R2.)
+4. **Bare `Object`** — **forbidden as a value type** in `@param`, `@property`, `@returns`, `@type`, except in the options-bag pattern of R25. (`@typedef {Object} Foo` is fine — that's the typedef-kind marker, see R2.)
 
-If you write `{Object}` outside a `@typedef` declaration, you've taken a shortcut. Find the right type.
+If you write `{Object}` outside a `@typedef` declaration or an R25 options bag, you've taken a shortcut. Find the right type.
 
 Two refinements at the extremes of the ladder:
 
@@ -315,8 +337,15 @@ Two refinements at the extremes of the ladder:
 When the SDK provides a type for a concept, reference it directly instead of redefining a local equivalent.
 
 ```javascript
-@property {BaseClient} [client]               // wrong (custom)
-@property {IElectrumClient} [client]          // correct (SDK type)
+/**
+ * The domain of the typed data to sign.
+ *
+ * @typedef {Object} TypedDataDomain
+ * @property {string} [name] - The name of the signing domain.
+ * @property {string} [version] - The version of the signing domain.
+ */                                                                  // wrong — redefines the ethers type
+
+/** @typedef {import('ethers').TypedDataDomain} TypedDataDomain */   // correct
 ```
 
 ---
@@ -327,39 +356,38 @@ When using types from external SDKs, create a `@typedef` alias matching the modu
 
 **Violation:**
 ```javascript
-@returns {Promise<Object | null>} The Spark transfer, or null if not found.
+@returns {Promise<Object>} The Spark transfer with the given id.
 ```
 
 **Correct:**
 ```javascript
 /** @typedef {import('@buildonspark/spark-sdk').Transfer} SparkTransfer */
-@returns {Promise<SparkTransfer | null>} The Spark transfer, or null if not found.
+@returns {Promise<SparkTransfer>} The Spark transfer with the given id.
 ```
 
 ---
 
 ### R16. `@returns` must include `| null` when method can return null
 
-If the implementation can `return null`, the `@returns` type must explicitly include `| null`.
+If the implementation can `return null`, the `@returns` type must explicitly include `| null`. Return `null` only where the method's contract defines it, e.g., `getTransactionReceipt` before the transaction is included in a block. A lookup that finds nothing throws instead, unless its inherited contract returns `null` for that case (R26).
 
 ```javascript
-@returns {Promise<SparkTransfer>}              // wrong (body returns transfer ?? null)
-@returns {Promise<SparkTransfer | null>}       // correct
+@returns {Promise<EvmTransactionReceipt>}          // wrong (the receipt is null until the transaction is in a block)
+@returns {Promise<EvmTransactionReceipt | null>}   // correct
 ```
 
 ---
 
 ### R17. Use `@throws` for error conditions — one tag per distinct condition
 
-Document errors with `@throws`. Use the specific custom error class, not generic `Error`. Give each distinct failure condition its own `@throws` tag with its own class — never merge conditions into one generic tag.
+Document errors with `@throws`, stating the condition each one is thrown under. Give each distinct failure condition its own `@throws` tag — never merge conditions into one tag.
+
+An error that carries a `reason` (e.g., `TransactionError`) covers one condition, the operation failing, and its `reason` tells the cases apart: one tag such as `@throws {TransactionError} If the transaction fails with an error.` is correct. Don't split it per reason.
 
 ```javascript
-@throws {Error} If the configuration is invalid.                                    // wrong
-@throws {ConfigurationError} If the configuration has missing required fields.      // correct
-
-@throws {Error} If no signer exists with that name or the signer doesn't support derivation.   // wrong — merged
+@throws {NoSuchElementError} If no signer exists with that name or the signer doesn't support derivation.   // wrong — merged
 @throws {NoSuchElementError} If a signer name is given but no signer exists with that name.      // correct
-@throws {SignerError} If the signer doesn't support account derivation.             // correct
+@throws {InvalidSignerError} If the signer doesn't support account derivation.      // correct
 ```
 
 ---
@@ -377,30 +405,48 @@ Link external protocol specs, RFCs, or API docs with `@see`.
 ### R19. Use `@abstract` for abstract methods, `@interface` for interface classes
 
 ```javascript
-/** @interface */
+/**
+ * Interface for the clients that connect to an Electrum server.
+ *
+ * @interface
+ */
 export default class IElectrumClient {
   /**
    * Connects to the Electrum server.
    *
    * @abstract
-   * @returns {Promise<void>}
+   * @returns {Promise<void>} Resolves once the connection is established.
    */
-  async connect () { throw new Error('Not implemented') }
+  async connect () { throw new NotImplementedError('connect()') }
 }
 ```
 
 ---
 
-### R20. Discriminated union types for mutually exclusive config options
+### R20. Union types for mutually exclusive config options
 
-When a config object has mutually exclusive options (paymaster token vs. sponsorship policy), model them as a discriminated union, not all properties on one type.
+When a config object has mutually exclusive options (paymaster token vs. sponsorship policy), model them as a union of one typedef per option, not all properties on one type.
 
 ```javascript
-/** @typedef {Object} TokenConfig
- *  @property {string} paymasterTokenAddress */
-/** @typedef {Object} SponsorshipConfig
- *  @property {string} sponsorshipPolicyId */
-/** @typedef {Partial<TokenConfig | SponsorshipConfig>} Config */
+/**
+ * The configuration for paying gas fees with a paymaster token.
+ *
+ * @typedef {Object} TokenConfig
+ * @property {string} paymasterTokenAddress - The address of the token used to pay gas fees.
+ */
+
+/**
+ * The configuration for gas fees sponsored by a sponsorship policy.
+ *
+ * @typedef {Object} SponsorshipConfig
+ * @property {string} sponsorshipPolicyId - The id of the policy that sponsors gas fees.
+ */
+
+/**
+ * The wallet configuration: either a paymaster token or a sponsorship policy.
+ *
+ * @typedef {TokenConfig | SponsorshipConfig} Config
+ */
 ```
 
 ---
@@ -431,17 +477,21 @@ When a method returns an object with multiple properties, define a named `@typed
 ```
 
 ```javascript
-/** @typedef {Object} GetBalanceResult
- *  @property {bigint} confirmed - Confirmed balance in satoshis.
- *  @property {bigint} unconfirmed - Unconfirmed balance in satoshis. */
-@returns {Promise<GetBalanceResult>}
+/**
+ * The confirmed and unconfirmed balances of an account.
+ *
+ * @typedef {Object} GetBalanceResult
+ * @property {bigint} confirmed - Confirmed balance in satoshis.
+ * @property {bigint} unconfirmed - Unconfirmed balance in satoshis.
+ */
+@returns {Promise<GetBalanceResult>} The account's confirmed and unconfirmed balances.
 ```
 
 ---
 
 ### R23. Ensure `.d.ts` types match runtime types
 
-Generated `.d.ts` types must reflect runtime behavior. If a value is `bigint` at runtime, the `.d.ts` must not declare it as `number`. When a third-party value's declared type resolves to `any`, verify its actual runtime type before writing it into JSDoc or `.d.ts` — don't guess.
+The `.d.ts` declarations must reflect runtime behavior. If a value is `bigint` at runtime, the `.d.ts` must not declare it as `number`. When a third-party value's declared type resolves to `any`, verify its actual runtime type before writing it into JSDoc or `.d.ts` — don't guess.
 
 ---
 
@@ -469,22 +519,31 @@ Define `ViemClients` as a typedef and reference it by name.
 Boundaries of the named-typedef rule:
 
 - Never use inline object literals anywhere — including `.d.ts` generic arguments: `extends WdkBaseAssetRegistry<{ id: string; ... }>` → `extends WdkBaseAssetRegistry<TokenAsset>`.
-- Alias primitive unions repeated across many fields: `/** @typedef {string | number} Blockchain */`.
-- But do **not** create a typedef for a single-use options parameter. Document it inline — `@param {Object} [options] - The transaction's options.` plus dotted `@param {boolean} [options.isActivation] - ...` per property (or dotted `@property {Object} [content]` + `@property {boolean} [content.confirmed]` entries inside a typedef) — so every field still gets a description. This is the one sanctioned use of `{Object}` as a value type (see R13).
+- Alias primitive unions repeated across many fields: `@typedef {string | number} Blockchain`, in a block with its own description (R1).
+- But do **not** create a typedef for a single-use options parameter. Document it inline — `@param {Object} [options] - The transaction's options.` plus dotted `@param {boolean} [options.isActivation] - ...` per property (or dotted `@property {Object} [content]` + `@property {boolean} [content.confirmed]` entries inside a typedef) — so every field still gets a description. Together, these dotted forms are the options-bag pattern: the only sanctioned use of `{Object}` as a value type (see R2, R13).
 
 ---
 
 ### R26. `undefined` vs `null` convention
 
 - **`undefined`** — uninitialized optional/cached properties, and absent optional values (pass `undefined`, never an empty `{}` placeholder).
-- **`null`** — lookup results when nothing is found (`T | null`, never `T | undefined`), and key-material properties cleared by `dispose()` (type them `Type | null` per the base-class disposal contract).
+- **`null`** — a value the method's contract defines as possibly absent, such as a receipt not available yet (`T | null`, never `T | undefined`), and key-material properties cleared by `dispose()` (type them `Type | null` per the base-class disposal contract).
+- **Neither** — a lookup that finds nothing throws (e.g., `NoSuchElementError`); it never returns `null` or `undefined` in its place, unless its inherited contract returns `null` for that case (`wdk-review-errors` E5).
 
 ```javascript
-/** @protected @type {SomeType | null} */
+/**
+ * The cached value, set on first use.
+ *
+ * @protected
+ * @type {SomeType | null}
+ */
 this._cachedValue = null                       // wrong — uninitialized cache is undefined
 
-@returns {T | undefined} The matching asset, or `undefined` if no asset matches.   // wrong
-@returns {T | null} The matching asset, or `null` if no asset matches the id.      // correct
+@returns {T | undefined} The matching asset, or `undefined` if no asset matches.   // wrong — a lookup that finds nothing throws
+@returns {T | null} The matching asset, or `null` if no asset matches the id.      // wrong — same
+
+@returns {T} The asset with the given id.                                           // correct
+@throws {NoSuchElementError} If no asset matches the id.
 
 const providerOpts = config.chainId ? { staticNetwork: true } : {}                 // wrong — use undefined, not {}
 ```
@@ -497,14 +556,20 @@ When a method has `@overload` JSDoc, each overload's `@param` name should reflec
 
 **Violation:**
 ```javascript
-/** @overload @param {string | Uint8Array} seedOrAccount - The seed phrase. */
-/** @overload @param {WalletAccountEvm} seedOrAccount - An existing account. */
+@overload
+@param {string | Uint8Array} seedOrAccount - The seed phrase.
+
+@overload
+@param {WalletAccountEvm} seedOrAccount - An existing account.
 ```
 
 **Correct:**
 ```javascript
-/** @overload @param {string | Uint8Array} seed - The seed phrase. */
-/** @overload @param {WalletAccountEvm} account - An existing account. */
+@overload
+@param {string | Uint8Array} seed - The seed phrase.
+
+@overload
+@param {WalletAccountEvm} account - An existing account.
 ```
 
 Document distinct construction/usage modes as separate `@overload` blocks in the first place — never a single union-typed parameter (`{string | Uint8Array | ISigner} seedOrSigner`), even when the implementation is shared. Keep each overload's `@throws` specific to that overload: drop discriminator clauses ("...and index is a number") already implied by its signature.
@@ -519,7 +584,7 @@ Descriptions must also be *behaviorally accurate*: state how multiple filter con
 
 If a default exists, include it per R4.
 
-For `@protected` methods (part of the extension surface — see AD5), this rule applies fully — protected ≈ public for documentation purposes. Private members under R6 are the only exception.
+For `@protected` methods (part of the public API), this rule applies fully — protected ≈ public for documentation purposes. Private and `@internal` members are the only exceptions: they need no documentation beyond `@private` or `@internal` (R6), but if documented, this rule applies.
 
 **Violation (no description):**
 ```javascript
@@ -546,8 +611,8 @@ For `@protected` methods (part of the extension surface — see AD5), this rule 
 Type names in the public API describe *what* the type represents, not *how* it's used. Prefixes like `Cached*`, `Internal*`, `Tmp*`, `Resolved*`, `Pending*` describe lifecycle/usage state — those go in code comments or in a `@property` description, not the type name.
 
 ```javascript
-/** @typedef {Object} CachedTransactionQuote ... */     // wrong
-/** @typedef {Object} TransactionQuote ... */           // correct
+@typedef {Object} CachedTransactionQuote     // wrong
+@typedef {Object} TransactionQuote           // correct
 ```
 
 If the cache-vs-fresh distinction matters at the type level (rare), encode it as `@property {boolean} fromCache` rather than baking it into the name.
@@ -578,33 +643,43 @@ If a method uses three of Config's eight properties, declare exactly those three
 
 **Violation:**
 ```javascript
-/** @protected
- *  @param {Partial<EvmErc4337Config>} config - The configuration. */
+/**
+ * Creates the Safe account for the given config.
+ *
+ * @protected
+ * @param {Partial<EvmErc4337Config>} config - The Safe-construction settings of the wallet config.
+ * @returns {Promise<SafeAccount>} The created Safe account.
+ */
 async _createSafeAccount (config) {
   const v = config.safeModulesVersion ?? '0.3.0'
   const e = config.entryPointAddress
-  const i = config.onchainIdentifier
+  const i = config.onChainIdentifier
   // only these three are read
 }
 ```
 
 **Correct:**
 ```javascript
-/** @protected
- *  @param {Pick<EvmErc4337Config, 'safeModulesVersion' | 'entryPointAddress' | 'onchainIdentifier'>} config -
- *    The Safe-construction subset of the wallet config: module version, entry-point address, and optional on-chain identifier. */
+/**
+ * Creates the Safe account for the given config.
+ *
+ * @protected
+ * @param {Pick<EvmErc4337Config, 'safeModulesVersion' | 'entryPointAddress' | 'onChainIdentifier'>} config -
+ *   The Safe-construction subset of the wallet config: module version, entry-point address, and optional on-chain identifier.
+ * @returns {Promise<SafeAccount>} The created Safe account.
+ */
 async _createSafeAccount (config) { ... }
 ```
 
 When the same `Pick` is used in multiple places, lift it to a named typedef.
 
-The same discipline applies to override parameters: a per-call config-override is `Partial<...>` of the specific overridable subset — e.g., `Partial<SponsorshipConfig | PaymasterTokenConfig>` — not `Omit<Config, 'transferMaxFee'>` of the full config. Pick the utility type that expresses exactly what may be overridden.
+The same discipline applies to override parameters: a per-call config-override is `Partial<...>` of the specific overridable subset — e.g., `Partial<TokenConfig | SponsorshipConfig>` (R20) — not `Omit<Config, 'transferMaxFee'>` of the full config. Pick the utility type that expresses exactly what may be overridden.
 
 ---
 
 ### R32. Descriptions state what the component is or does — nothing else
 
-No design rationale, backwards-compatibility or historical notes, meta-commentary on how to access members, restating what a tag already conveys (`@internal` means "not public API" — don't repeat it), or listing fields documented by their own `@property`/`@param` tags. Behavioral prose belongs on the methods exhibiting the behavior, not on `@typedef` declarations. Error-class descriptions say what the error represents, not when it is thrown.
+No design rationale, backwards-compatibility or historical notes, meta-commentary on how to access members, restating what a tag already conveys (`@internal` means "not public API" — don't repeat it), or listing fields documented by their own `@property`/`@param` tags. Behavioral prose belongs on the methods exhibiting the behavior, not on `@typedef` declarations. Error-class descriptions say what the error represents, not when it is thrown. Never use company- or team-internal jargon (e.g., "Phase 1") anywhere in documentation: every term must make sense outside the organization.
 
 **Violation:**
 ```javascript
@@ -672,11 +747,9 @@ If methods no longer accept a type, marking the old type `@deprecated` doesn't a
 
 1. **JSDoc structure** — every block starts with a description (R1); `{Object}` not `{object}` (R2); no blank line before declaration (R21).
 2. **Tag formatting** — dash separators in `@param`/`@property` (R3); defaults in description text (R4).
-3. **Visibility** — `@private` only on class members (R5); private members get minimal JSDoc (R6); `@protected` has full annotation (R7).
+3. **Visibility** — `@private` only on class members (R5); private members carry `@private`, full docs optional (R6); `@protected` has full annotation (R7).
 4. **Inheritance** — overrides have full JSDoc (R8); `@implements` vs `@extends` (R9); `@abstract`/`@interface` (R19).
 5. **Imports** — `@typedef {import(...)}` not runtime imports (R10); short aliases not inline paths (R11); no unused imports (R24).
-6. **Type annotations** — canonical type syntax (R12); precision ladder (R13); SDK types preferred (R14, R15); discriminated unions (R20); typedef for structured returns (R22); typedef for inline `@type` on properties (R25); `undefined` not `null` for cached props (R26); `Pick<Config>` not `Partial<Config>` (R31); flexible numeric/chain-id inputs (R33); brackets vs `| undefined` on positional params (R34).
-7. **Completeness** — meaningful, behaviorally accurate descriptions on every documented field (R28); concise, purposeful descriptions (R32); `| null` when applicable (R16); one `@throws` per condition (R17); `@see` for docs (R18).
+6. **Type annotations** — canonical type syntax (R12); precision ladder (R13); SDK types preferred (R14, R15); unions for mutually exclusive options (R20); typedef for structured returns (R22); typedef for inline `@type` on properties (R25); `undefined` vs `null`, and lookups that find nothing throw (R26); `Pick<Config>` not `Partial<Config>` (R31); flexible numeric/chain-id inputs (R33); brackets vs `| undefined` on positional params (R34).
+7. **Completeness** — meaningful, behaviorally accurate descriptions on every documented field (R28); concise, purposeful descriptions (R32); `| null` when applicable (R16); one `@throws` per condition (R17); `@see` for docs (R18); `.d.ts` types match runtime types (R23); no `@deprecated` masking a breaking change (R35).
 8. **Naming** — no impl-detail prefixes (R29); SDK-aligned casing (R30); overload-specific param names (R27).
-
-> The `.d.ts` maintenance rules (TD1–TD9) live in the companion skill **wdk-review-dts**; run it whenever a change touches `types/`.
