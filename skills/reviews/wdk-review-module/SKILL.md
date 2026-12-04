@@ -22,7 +22,7 @@ A claim in a README is not evidence that the code does it. Do not use real funds
 
 ### All modules
 
-- **M1. Run on Bare.** `exports["."].bare` points to an entry that exists and loads `bare-node-runtime`.
+- **M1. Run on Bare.** `exports["."].bare` points to an entry that exists and loads `bare-wdk-runtime`.
 - **M2. Resolve one copy of `@tetherto/wdk-wallet`.** `package.json` declares a version range, not an exact version.
 - **M3. Keep failures distinct.** Invalid input, unsupported operations, missing configuration, missing records, and provider failures throw. They never become an empty or successful result, whether by `catch`, early return, or empty stub; a missing record returns `null` only where the inherited contract says so. WDK errors are reused where one fits, and every thrown error extends `WdkError`, except external errors that can't occur by construction and are left to propagate. An override throws only the errors its super-class definition declares, or their sub-classes (`UnsupportedOperationError` only where declared); a method the module adds may throw any fitting error that extends `WdkError`. Each of these errors has `@throws` (`wdk-review-errors` E1, E3, E6, E7).
 - **M4. Never lose a transaction.** After a submission, every result and error path keeps the transaction identifier and partial-execution details. A failed submission is distinct from an unknown broadcast outcome.
