@@ -33,6 +33,8 @@ Rules are grouped by prefix: **P** = project & workflow, **C** = code, **T** = t
 
 ## Project guidelines
 
+P001 and P002 govern day-to-day development: changes to a WDK module, and new modules the WDK team builds. They don't govern a finished module that a team submits for WDK review through the [contribution guide](https://docs.wdk.tether.io/tools/create-wdk-module/). That submission is one PR at one commit, and the guide's checklist takes the place of P001 and P002. When reviewing such a submission, don't flag P001 or P002.
+
 ### P001: Pull requests should only include single features
 
 Keep every pull request to the **minimum code needed to implement one atomic feature** — a single piece of functionality — so reviews stay fast. For a public-API class, each public method is a separate atomic feature.
