@@ -189,18 +189,40 @@ async _buildInitData (config) { ... }
 
 ### R8. Always provide full JSDoc on overridden methods
 
-Copy the parent's JSDoc on the override. Keep the superclass description and only append implementation-specific details after it (e.g., "Establishes the connection to the server. This client sends stateless REST requests, so the method resolves without opening a connection.") — never replace the original description. Make documentation more blockchain-specific when possible — add `@example`, narrow return types, clarify behavior. Drop any inherited `@throws` tag the implementation can never throw (`wdk-review-errors` E4).
+Copy the parent's JSDoc on the override. Keep the superclass description and only append implementation-specific details after it (e.g., "Establishes the connection to the server. This client sends stateless REST requests, so the method resolves without opening a connection.") — never replace the original description. Make documentation more blockchain-specific when possible — add `@example`, narrow return types, clarify behavior. Drop any inherited `@throws` tag the implementation can never throw (`wdk-review-errors` E4). When the parent has `@overload` blocks, copy every one of them (R27).
+
+The example overrides `WalletManager.getAccount` from `@tetherto/wdk-wallet`. It keeps both overloads and their `@throws`, narrows the return types, and makes the `@returns` descriptions more specific than the parent's "The account." (R28):
 
 ```javascript
 /**
- * Returns the wallet account at a specific index (BIP-44).
+ * Returns the wallet account at a specific index (see [BIP-44](https://github.com/bitcoin/bips/blob/master/bip-0044.mediawiki)). EVM accounts derive at m/44'/60'/0'/0/{index}.
  *
  * @example
- * const account = await wallet.getAccount(1);   // m/44'/60'/0'/0/1
- * @param {number} [index] - The index of the account (default: 0).
- * @returns {Promise<WalletAccountEvm>} The EVM account derived at the given index.
+ * const account = await wallet.getAccount(1)   // m/44'/60'/0'/0/1
+ * @overload
+ * @param {number} [index] - The index of the account to get (default: 0).
+ * @param {Object} [options] - Account options.
+ * @param {string} [options.signerName] - The signer name.
+ * @returns {Promise<WalletAccountEvm>} The EVM account at the given index.
+ * @throws {ValueError} If the index is not valid.
+ * @throws {NoSuchElementError} If a signer name is given but no signer exists with that name.
+ * @throws {InvalidSignerError} If the signer doesn't support account derivation.
+ * @throws {DisposalError} If the wallet manager or the given signer has been disposed.
  */
-async getAccount (index) { ... }
+
+/**
+ * Returns the wallet account associated with a registered signer. For
+ * non-derivable signers (e.g., private-key signers), returns the signer's
+ * single account. For derivable signers, returns the wallet account at the
+ * signer's root, with no further derivation.
+ *
+ * @overload
+ * @param {string} signerName - The signer name registered via {@link addSigner}.
+ * @returns {Promise<WalletAccountEvm>} The EVM account of the given signer.
+ * @throws {NoSuchElementError} If no signer exists with the given name.
+ * @throws {DisposalError} If the wallet manager or the given signer has been disposed.
+ */
+async getAccount (indexOrSignerName = 0, options = {}) { ... }
 ```
 
 ---
@@ -384,6 +406,8 @@ Document errors with `@throws`, stating the condition each one is thrown under. 
 
 An error that carries a `reason` (e.g., `TransactionError`) covers one condition, the operation failing, and its `reason` tells the cases apart: one tag such as `@throws {TransactionError} If the transaction fails with an error.` is correct. Don't split it per reason.
 
+R17 applies to the tags a module writes itself. A tag copied from the parent under R8 keeps the parent's wording, even when it names more than one trigger, such as `@throws {DisposalError} If the wallet manager or the given signer has been disposed.` Don't flag it. If the override can throw it for only some of those triggers, narrow the wording to them (`wdk-review-errors` E4).
+
 ```javascript
 @throws {NoSuchElementError} If no signer exists with that name or the signer doesn't support derivation.   // wrong — merged
 @throws {NoSuchElementError} If a signer name is given but no signer exists with that name.      // correct
@@ -394,7 +418,7 @@ An error that carries a `reason` (e.g., `TransactionError`) covers one condition
 
 ### R18. Use `@see` for external documentation URLs
 
-Link external protocol specs, RFCs, or API docs with `@see`.
+Link external protocol specs, RFCs, or API docs with `@see`. A link inside a description copied from the parent under R8 stays as the parent wrote it.
 
 ```javascript
 @see https://electrum.readthedocs.io/en/latest/protocol.html#blockchain-address-get-balance
@@ -573,6 +597,8 @@ When a method has `@overload` JSDoc, each overload's `@param` name should reflec
 ```
 
 Document distinct construction/usage modes as separate `@overload` blocks in the first place — never a single union-typed parameter (`{string | Uint8Array | ISigner} seedOrSigner`), even when the implementation is shared. Keep each overload's `@throws` specific to that overload: drop discriminator clauses ("...and index is a number") already implied by its signature.
+
+Each `@overload` block is a separate comment, followed by a blank line. R21 applies only to the last block, directly above the implementation.
 
 ---
 
