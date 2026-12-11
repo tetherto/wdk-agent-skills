@@ -31,7 +31,7 @@ The rules are repository-agnostic. No WDK module is a "golden reference" — app
 
 ### R1. Every JSDoc block must start with a plain-text description before any tags
 
-Every block that documents a component, `@typedef {Object}` declarations included, starts with a description. Tags like `@param`, `@returns`, `@type` must not appear before it. The only blocks without a description are the minimal `/** @private */` and `/** @internal */` markers (R6) and single-line `@typedef {import(...)}` aliases (R10, R11).
+Every block that documents a component, `@typedef {Object}` declarations included, starts with a description. Tags like `@param`, `@returns`, `@type` must not appear before it. The only blocks without a description are the minimal `/** @private */` and `/** @internal */` markers and single-line `@typedef {import(...)}` aliases.
 
 **Violation:**
 ```javascript
@@ -74,7 +74,7 @@ Every block that documents a component, `@typedef {Object}` declarations include
 @template {Object} TSchema             // correct
 ```
 
-This applies only to `@typedef` kind-markers and `@template` constraints. Using `{Object}` as a value type in `@param`, `@property`, `@returns`, or `@type` is forbidden — see R13 (the options-bag pattern in R25 is the only exception).
+This applies only to `@typedef` kind-markers and `@template` constraints. Using `{Object}` as a value type in `@param`, `@property`, `@returns`, or `@type` is forbidden. The only exception is the options-bag pattern: a single-use options parameter documented inline with dotted `@param` or `@property` entries per field.
 
 ---
 
@@ -124,7 +124,7 @@ Drop `@private`; keep the description and `@type`.
 
 ### R6. Private members are marked `@private`; full documentation is optional but encouraged
 
-Private methods and properties (prefixed with `_`, like protected ones) must carry at least `/** @private */`. Full documentation (description, `@param`, `@returns`, `@type`) is not required, but it is a significant readability improvement — especially for complex components — so never flag it as a violation. When a private member is documented, the block must follow the same rules as public ones (R1, R3, R28, …).
+Private methods and properties (prefixed with `_`, like protected ones) must carry at least `/** @private */`. Full documentation (description, `@param`, `@returns`, `@type`) is not required, but it is a significant readability improvement — especially for complex components — so never flag it as a violation. When a private member is documented, the block must follow every rule that applies to public ones, such as description first, dash separators, and a meaningful description on every field.
 
 **Violation (missing `@private`):**
 ```javascript
@@ -189,9 +189,9 @@ async _buildInitData (config) { ... }
 
 ### R8. Always provide full JSDoc on overridden methods
 
-Copy the parent's JSDoc on the override. Keep the superclass description and only append implementation-specific details after it (e.g., "Establishes the connection to the server. This client sends stateless REST requests, so the method resolves without opening a connection.") — never replace the original description. Make documentation more blockchain-specific when possible — add `@example`, narrow return types, clarify behavior. Drop any inherited `@throws` tag the implementation can never throw (`wdk-review-errors` E4). When the parent has `@overload` blocks, copy every one of them (R27).
+Copy the parent's JSDoc on the override. Keep the superclass description and only append implementation-specific details after it (e.g., "Establishes the connection to the server. This client sends stateless REST requests, so the method resolves without opening a connection.") — never replace the original description. Make documentation more blockchain-specific when possible — add `@example`, narrow return types, clarify behavior. Drop any inherited `@throws` tag the implementation can never throw. When the parent has `@overload` blocks, copy every one of them.
 
-The example overrides `WalletManager.getAccount` from `@tetherto/wdk-wallet`. It keeps both overloads and their `@throws`, narrows the return types, and makes the `@returns` descriptions more specific than the parent's "The account." (R28):
+The example overrides `WalletManager.getAccount` from `@tetherto/wdk-wallet`. It keeps both overloads and their `@throws`, narrows the return types, and makes the `@returns` descriptions more specific than the parent's "The account.":
 
 ```javascript
 /**
@@ -274,7 +274,7 @@ import BaseClient from './transports/client/base-client.js'
 /** @typedef {import('./transports/index.js').IElectrumClient} IElectrumClient */
 ```
 
-Import the module's own types from the `index.js` of their folder when it has one (`./transports/index.js`), not from the file that defines them. Import SDK-originating types, WDK packages included, directly from the SDK package, never through local module files that merely re-export them — the module's root `index.js` too, which re-exports them only for consumers (`wdk-review-dts` TD3, TD4):
+Import the module's own types from the `index.js` of their folder when it has one (`./transports/index.js`), not from the file that defines them. Import SDK-originating types, WDK packages included, directly from the SDK package, never through local module files that merely re-export them — the module's root `index.js` too, which re-exports them only for consumers:
 
 ```javascript
 /** @typedef {import('./wallet-account-read-only-evm.js').Authorization} Authorization */   // wrong
@@ -323,9 +323,9 @@ When choosing a type for a property, parameter, or return value, walk this ladde
 1. **A specific named `@typedef`** — preferred whenever the shape is known.
 2. **An SDK type imported via `@typedef`** — when the SDK already publishes the type for the concept.
 3. **`Record<string, unknown>`** — only when the shape is genuinely arbitrary (user-provided metadata blob).
-4. **Bare `Object`** — **forbidden as a value type** in `@param`, `@property`, `@returns`, `@type`, except in the options-bag pattern of R25. (`@typedef {Object} Foo` is fine — that's the typedef-kind marker, see R2.)
+4. **Bare `Object`** — **forbidden as a value type** in `@param`, `@property`, `@returns`, `@type`, except in the options-bag pattern (a single-use options parameter documented inline with dotted per-field entries). (`@typedef {Object} Foo` is fine — that's the typedef-kind marker.)
 
-If you write `{Object}` outside a `@typedef` declaration or an R25 options bag, you've taken a shortcut. Find the right type.
+If you write `{Object}` outside a `@typedef` declaration or an options bag, you've taken a shortcut. Find the right type.
 
 Two refinements at the extremes of the ladder:
 
@@ -391,7 +391,7 @@ When using types from external SDKs, create a `@typedef` alias matching the modu
 
 ### R16. `@returns` must include `| null` when method can return null
 
-If the implementation can `return null`, the `@returns` type must explicitly include `| null`. Return `null` only where the method's contract defines it, e.g., `getTransactionReceipt` before the transaction is included in a block. A lookup that finds nothing throws instead, unless its inherited contract returns `null` for that case (R26).
+If the implementation can `return null`, the `@returns` type must explicitly include `| null`. Return `null` only where the method's contract defines it, e.g., `getTransactionReceipt` before the transaction is included in a block. A lookup that finds nothing throws instead, unless its inherited contract returns `null` for that case.
 
 ```javascript
 @returns {Promise<EvmTransactionReceipt>}          // wrong (the receipt is null until the transaction is in a block)
@@ -406,7 +406,7 @@ Document errors with `@throws`, stating the condition each one is thrown under. 
 
 An error that carries a `reason` (e.g., `TransactionError`) covers one condition, the operation failing, and its `reason` tells the cases apart: one tag such as `@throws {TransactionError} If the transaction fails with an error.` is correct. Don't split it per reason.
 
-R17 applies to the tags a module writes itself. A tag copied from the parent under R8 keeps the parent's wording, even when it names more than one trigger, such as `@throws {DisposalError} If the wallet manager or the given signer has been disposed.` Don't flag it. If the override can throw it for only some of those triggers, narrow the wording to them (`wdk-review-errors` E4).
+This rule applies to the tags a module writes itself. A tag copied from the parent on an override keeps the parent's wording, even when it names more than one trigger, such as `@throws {DisposalError} If the wallet manager or the given signer has been disposed.` Don't flag it. If the override can throw it for only some of those triggers, narrow the wording to them.
 
 ```javascript
 @throws {NoSuchElementError} If no signer exists with that name or the signer doesn't support derivation.   // wrong — merged
@@ -418,7 +418,7 @@ R17 applies to the tags a module writes itself. A tag copied from the parent und
 
 ### R18. Use `@see` for external documentation URLs
 
-Link external protocol specs, RFCs, or API docs with `@see`. A link inside a description copied from the parent under R8 stays as the parent wrote it.
+Link external protocol specs, RFCs, or API docs with `@see`. A link inside a description copied from the parent on an override stays as the parent wrote it.
 
 ```javascript
 @see https://electrum.readthedocs.io/en/latest/protocol.html#blockchain-address-get-balance
@@ -527,7 +527,7 @@ If a `@typedef` import is no longer referenced in the file, remove it. Same for 
 
 ### R25. Use named `@typedef` for inline object types in `@type` annotations
 
-When a class property's `@type` uses an inline object type with multiple properties, extract it into a top-level `@typedef`. This mirrors R22 but applies to `@type` on class members.
+When a class property's `@type` uses an inline object type with multiple properties, extract it into a top-level `@typedef`. This mirrors the rule for structured return types but applies to `@type` on class members.
 
 **Violation:**
 ```javascript
@@ -543,8 +543,8 @@ Define `ViemClients` as a typedef and reference it by name.
 Boundaries of the named-typedef rule:
 
 - Never use inline object literals anywhere — including `.d.ts` generic arguments: `extends WdkBaseAssetRegistry<{ id: string; ... }>` → `extends WdkBaseAssetRegistry<TokenAsset>`.
-- Alias primitive unions repeated across many fields: `@typedef {string | number} Blockchain`, in a block with its own description (R1).
-- But do **not** create a typedef for a single-use options parameter. Document it inline — `@param {Object} [options] - The transaction's options.` plus dotted `@param {boolean} [options.isActivation] - ...` per property (or dotted `@property {Object} [content]` + `@property {boolean} [content.confirmed]` entries inside a typedef) — so every field still gets a description. Together, these dotted forms are the options-bag pattern: the only sanctioned use of `{Object}` as a value type (see R2, R13).
+- Alias primitive unions repeated across many fields: `@typedef {string | number} Blockchain`, in a block with its own description.
+- But do **not** create a typedef for a single-use options parameter. Document it inline — `@param {Object} [options] - The transaction's options.` plus dotted `@param {boolean} [options.isActivation] - ...` per property (or dotted `@property {Object} [content]` + `@property {boolean} [content.confirmed]` entries inside a typedef) — so every field still gets a description. Together, these dotted forms are the options-bag pattern: the only sanctioned use of `{Object}` as a value type.
 
 ---
 
@@ -552,7 +552,7 @@ Boundaries of the named-typedef rule:
 
 - **`undefined`** — uninitialized optional/cached properties, and absent optional values (pass `undefined`, never an empty `{}` placeholder).
 - **`null`** — a value the method's contract defines as possibly absent, such as a receipt not available yet (`T | null`, never `T | undefined`), and key-material properties cleared by `dispose()` (type them `Type | null` per the base-class disposal contract).
-- **Neither** — a lookup that finds nothing throws (e.g., `NoSuchElementError`); it never returns `null` or `undefined` in its place, unless its inherited contract returns `null` for that case (`wdk-review-errors` E5).
+- **Neither** — a lookup that finds nothing throws (e.g., `NoSuchElementError`); it never returns `null` or `undefined` in its place, unless its inherited contract returns `null` for that case.
 
 ```javascript
 /**
@@ -598,7 +598,7 @@ When a method has `@overload` JSDoc, each overload's `@param` name should reflec
 
 Document distinct construction/usage modes as separate `@overload` blocks in the first place — never a single union-typed parameter (`{string | Uint8Array | ISigner} seedOrSigner`), even when the implementation is shared. Keep each overload's `@throws` specific to that overload: drop discriminator clauses ("...and index is a number") already implied by its signature.
 
-Each `@overload` block is a separate comment, followed by a blank line. R21 applies only to the last block, directly above the implementation.
+Each `@overload` block is a separate comment, followed by a blank line. The no-blank-line-before-declaration rule applies only to the last block, directly above the implementation.
 
 ---
 
@@ -608,9 +608,9 @@ Each `@overload` block is a separate comment, followed by a blank line. R21 appl
 
 Descriptions must also be *behaviorally accurate*: state how multiple filter conditions combine (AND vs OR); respect ownership semantics (`dispose` closes only *internal* connections when clients can be injected — say so); never imply an outcome that doesn't hold in every case (e.g., "Omit to use the default signer" when omission also works without one). Every `@returns` tag carries a meaningful text description alongside the type — including on `@protected` methods returning `void`.
 
-If a default exists, include it per R4.
+If a default exists, state it in the description text.
 
-For `@protected` methods (part of the public API), this rule applies fully — protected ≈ public for documentation purposes. Private and `@internal` members are the only exceptions: they need no documentation beyond `@private` or `@internal` (R6), but if documented, this rule applies.
+For `@protected` methods (part of the public API), this rule applies fully — protected ≈ public for documentation purposes. Private and `@internal` members are the only exceptions: they need no documentation beyond `@private` or `@internal`, but if documented, this rule applies.
 
 **Violation (no description):**
 ```javascript
@@ -699,7 +699,7 @@ async _createSafeAccount (config) { ... }
 
 When the same `Pick` is used in multiple places, lift it to a named typedef.
 
-The same discipline applies to override parameters: a per-call config-override is `Partial<...>` of the specific overridable subset — e.g., `Partial<TokenConfig | SponsorshipConfig>` (R20) — not `Omit<Config, 'transferMaxFee'>` of the full config. Pick the utility type that expresses exactly what may be overridden.
+The same discipline applies to override parameters: a per-call config-override is `Partial<...>` of the specific overridable subset — e.g., `Partial<TokenConfig | SponsorshipConfig>` — not `Omit<Config, 'transferMaxFee'>` of the full config. Pick the utility type that expresses exactly what may be overridden.
 
 ---
 
@@ -727,7 +727,7 @@ No design rationale, backwards-compatibility or historical notes, meta-commentar
 
 ### R33. Flexible input types for numerics and chain identifiers
 
-User-facing numeric inputs (amounts, fees, limits) must accept `number | bigint`, and blockchain chain identifiers must accept both string and numeric forms, so callers can pass any valid representation. This applies to inputs only — outputs keep the exact runtime type (R23).
+User-facing numeric inputs (amounts, fees, limits) must accept `number | bigint`, and blockchain chain identifiers must accept both string and numeric forms, so callers can pass any valid representation. This applies to inputs only — outputs keep the exact runtime type.
 
 **Violation:**
 ```javascript
@@ -771,11 +771,11 @@ If methods no longer accept a type, marking the old type `@deprecated` doesn't a
 
 ## Review Workflow
 
-1. **JSDoc structure** — every block starts with a description (R1); `{Object}` not `{object}` (R2); no blank line before declaration (R21).
-2. **Tag formatting** — dash separators in `@param`/`@property` (R3); defaults in description text (R4).
-3. **Visibility** — `@private` only on class members (R5); private members carry `@private`, full docs optional (R6); `@protected` has full annotation (R7).
-4. **Inheritance** — overrides have full JSDoc (R8); `@implements` vs `@extends` (R9); `@abstract`/`@interface` (R19).
-5. **Imports** — `@typedef {import(...)}` not runtime imports (R10); short aliases not inline paths (R11); no unused imports (R24).
-6. **Type annotations** — canonical type syntax (R12); precision ladder (R13); SDK types preferred (R14, R15); unions for mutually exclusive options (R20); typedef for structured returns (R22); typedef for inline `@type` on properties (R25); `undefined` vs `null`, and lookups that find nothing throw (R26); `Pick<Config>` not `Partial<Config>` (R31); flexible numeric/chain-id inputs (R33); brackets vs `| undefined` on positional params (R34).
-7. **Completeness** — meaningful, behaviorally accurate descriptions on every documented field (R28); concise, purposeful descriptions (R32); `| null` when applicable (R16); one `@throws` per condition (R17); `@see` for docs (R18); `.d.ts` types match runtime types (R23); no `@deprecated` masking a breaking change (R35).
-8. **Naming** — no impl-detail prefixes (R29); SDK-aligned casing (R30); overload-specific param names (R27).
+1. **JSDoc structure** — every block starts with a description; `{Object}` not `{object}`; no blank line before declaration.
+2. **Tag formatting** — dash separators in `@param`/`@property`; defaults in description text.
+3. **Visibility** — `@private` only on class members; private members carry `@private`, full docs optional; `@protected` has full annotation.
+4. **Inheritance** — overrides have full JSDoc; `@implements` vs `@extends`; `@abstract`/`@interface`.
+5. **Imports** — `@typedef {import(...)}` not runtime imports; short aliases not inline paths; no unused imports.
+6. **Type annotations** — canonical type syntax; precision ladder; SDK types preferred; unions for mutually exclusive options; typedef for structured returns; typedef for inline `@type` on properties; `undefined` vs `null`, and lookups that find nothing throw; `Pick<Config>` not `Partial<Config>`; flexible numeric/chain-id inputs; brackets vs `| undefined` on positional params.
+7. **Completeness** — meaningful, behaviorally accurate descriptions on every documented field; concise, purposeful descriptions; `| null` when applicable; one `@throws` per condition; `@see` for docs; `.d.ts` types match runtime types; no `@deprecated` masking a breaking change.
+8. **Naming** — no impl-detail prefixes; SDK-aligned casing; overload-specific param names.
