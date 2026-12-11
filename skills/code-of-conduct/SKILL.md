@@ -33,6 +33,8 @@ Rules are grouped by prefix: **P** = project & workflow, **C** = code, **T** = t
 
 ## Project guidelines
 
+The project guidelines below, single-feature pull requests and design before implementation, govern day-to-day development: changes to a WDK module, and new modules the WDK team builds. They don't govern a finished module that a team submits for WDK review through the [contribution guide](https://docs.wdk.tether.io/tools/create-wdk-module/). That submission is one PR at one commit, and the guide's checklist takes the place of these guidelines. When reviewing such a submission, don't flag either of them.
+
 ### P001: Pull requests should only include single features
 
 Keep every pull request to the **minimum code needed to implement one atomic feature** — a single piece of functionality — so reviews stay fast. For a public-API class, each public method is a separate atomic feature.
@@ -246,7 +248,7 @@ describe('WalletAccountTron', () => {
 
 Unit and integration tests must cover and use **only public components** of the public API. This hides implementation details, keeps tests passing when internals change, and forces you to test against the specification from the user's point of view.
 
-Do not test members prefixed with `_` directly, whether private or protected. Protected members are part of the public API (C003), but public methods call them, so tests of the public methods cover them indirectly. A protected method that no public method calls can't be reached by users, so it isn't worth testing.
+Do not test members prefixed with `_` directly, whether private or protected. Protected members are part of the public API, but public methods call them, so tests of the public methods cover them indirectly. A protected method that no public method calls can't be reached by users, so it isn't worth testing.
 
 #### Example
 
@@ -300,7 +302,7 @@ describe('WalletAccountTron', () => {
 
 ### T004: Define and assign jest functions at the top level, stub them in test cases
 
-When a unit test must mock one of the SUT's [depended-on components](http://xunitpatterns.com/DOC.html), **define and assign the jest mock functions at the top level** of the test suite. Because WDK uses ESM, this usually requires jest's [`unstable_mockModule`](https://jestjs.io/docs/ecmascript-modules#module-mocking-in-esm). Configure the **stubs** (return values) only inside `before` hooks or individual test cases. Wiring a mock into the module factory (e.g., a mocked constructor that returns an object holding the mock functions, as in T005) is not stubbing and stays at the top level. The Assert step must always include assertions that verify each stub was **called with the proper arguments**.
+When a unit test must mock one of the SUT's [depended-on components](http://xunitpatterns.com/DOC.html), **define and assign the jest mock functions at the top level** of the test suite. Because WDK uses ESM, this usually requires jest's [`unstable_mockModule`](https://jestjs.io/docs/ecmascript-modules#module-mocking-in-esm). Configure the **stubs** (return values) only inside `before` hooks or individual test cases. Wiring a mock into the module factory (e.g., a mocked constructor that returns an object holding the mock functions) is not stubbing and stays at the top level. The Assert step must always include assertions that verify each stub was **called with the proper arguments**.
 
 #### Example
 
@@ -359,19 +361,19 @@ jest.unstable_mockModule('ethers', () => ({
 Before considering any WDK code change complete, confirm:
 
 **Project**
-- [ ] PR implements a single atomic feature and stays small and quick to review (P001)
-- [ ] Public-API or new-module work began from an agreed-upon specification document (P002)
+- [ ] PR implements a single atomic feature and stays small and quick to review
+- [ ] Public-API or new-module work began from an agreed-upon specification document
 
 **Code**
-- [ ] No code smells — magic numbers, duplication, long methods, large classes (C001)
-- [ ] No S.O.L.I.D. violation (C002)
-- [ ] Every public and protected component has a meaningful description and types (C003)
-- [ ] Narrowest fitting types used; `unknown` over `any`, `Record<string, unknown>` over `Object` (C004)
-- [ ] No defensive checks on already-typed parameters (C005)
+- [ ] No code smells — magic numbers, duplication, long methods, large classes
+- [ ] No S.O.L.I.D. violation
+- [ ] Every public and protected component has a meaningful description and types
+- [ ] Narrowest fitting types used; `unknown` over `any`, `Record<string, unknown>` over `Object`
+- [ ] No defensive checks on already-typed parameters
 
 **Testing**
-- [ ] Tests follow Arrange → Act → Assert (T001)
-- [ ] Only public components are tested — no suites for `_`-prefixed (private or protected) members (T002)
-- [ ] Assertions compare against real expected values, not patterns or properties (T003)
-- [ ] Jest mock functions defined at the top level, stubbed per test, and asserted with exact arguments (T004)
-- [ ] All external-service dependencies are mocked in unit tests (T005)
+- [ ] Tests follow Arrange → Act → Assert
+- [ ] Only public components are tested — no suites for `_`-prefixed (private or protected) members
+- [ ] Assertions compare against real expected values, not patterns or properties
+- [ ] Jest mock functions defined at the top level, stubbed per test, and asserted with exact arguments
+- [ ] All external-service dependencies are mocked in unit tests

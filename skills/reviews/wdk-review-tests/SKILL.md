@@ -52,7 +52,7 @@ If the test mocks all external dependencies, the return value is deterministic �
 
 **Exceptions:** do **not** flag these:
 - `toBeUndefined()` — it asserts a concrete value (`undefined`) and is functionally equivalent to `toBe(undefined)`.
-- `toBeInstanceOf(ErrorClass)` on a thrown error — the error's class is part of the method's contract, which callers handle (R5).
+- `toBeInstanceOf(ErrorClass)` on a thrown error — the error's class is part of the method's contract, which callers handle.
 
 ---
 
@@ -81,7 +81,7 @@ expect(mockClient.disconnect).toHaveBeenCalled()   // disconnect() takes no args
 
 Each unit test must exercise exactly one method of the system under test. A test that calls `sign()` and then passes the result to `verify()` is an integration test. Hardcode the expected signature instead.
 
-The rule is about data: never use the output of a SUT method as an input or an expected value of the method under test; hardcode it. Creating or deriving the object under test (e.g., constructing the account) is setup, not a second unit, and may happen in the test or in a shared hook (R8).
+The rule is about data: never use the output of a SUT method as an input or an expected value of the method under test; hardcode it. Creating or deriving the object under test (e.g., constructing the account) is setup, not a second unit, and may happen in the test or in a hook when every test in the suite needs it.
 
 The converse also holds: merge test cases that cover the same scenario; delete weak type/shape assertions subsumed by a stronger exact-value assertion; drop assertions whose failure is already implied by a later step (e.g., checking a returned `hash` looks valid before fetching the transaction by that hash); don't re-test inherited methods in subclass suites; don't repeat unit-covered assertions (paths, key-pair shapes, indexes) in integration tests.
 
@@ -126,7 +126,7 @@ expect(account._account.privateKey).toBe(null)
 
 The same holds when a test must check internal state, e.g., that `dispose()` cleared the account's keys: observe it through the public API, such as a public getter (`keyPair`) or a method that throws `DisposalError` once the account is disposed.
 
-If a test file targets an internal module, one that isn't part of the public API (`wdk-review-dts` TD6), e.g., `src/memory-safe/` or `src/multicall.js`, flag it for removal.
+If a test file targets an internal module, one that isn't part of the public API, e.g., `src/memory-safe/` or `src/multicall.js`, flag it for removal.
 
 ---
 
@@ -150,7 +150,7 @@ await expect(promise).rejects.toMatchObject({
 })
 ```
 
-`toMatchObject` on a thrown error, with `reason` and `message` as concrete values, is the expected form: it is not the partial matching R2 restricts.
+`toMatchObject` on a thrown error, with `reason` and `message` as concrete values, is the expected form: the limit on partial matching applies to mock-call arguments, not to thrown errors.
 
 ---
 
@@ -182,7 +182,7 @@ For primitives (strings, numbers, bigints, booleans), use `toBe` (strict equalit
 
 ### R8. Hooks hold only the setup every test in the suite shares
 
-The code in a hook (`beforeAll`, `beforeEach`, …) runs as part of each test in its suite, so it may call methods of the system under test, such as creating or deriving the account under test, as long as every test in the suite needs that setup. Setup that only some tests need belongs at the beginning of those tests. Never use the SUT to compute expected values: hardcode them (R1), or get them from external tools (`bitcoin-cli`, hardhat RPC, ethers provider).
+The code in a hook (`beforeAll`, `beforeEach`, …) runs as part of each test in its suite, so it may call methods of the system under test, such as creating or deriving the account under test, as long as every test in the suite needs that setup. Setup that only some tests need belongs at the beginning of those tests. Never use the SUT to compute expected values: hardcode them, or get them from external tools (`bitcoin-cli`, hardhat RPC, ethers provider).
 
 **Violation:**
 ```javascript
@@ -232,7 +232,7 @@ Every new public method added in a PR must have corresponding unit tests. Flag a
 
 When a method accepts optional parameters (`limit`, `offset`, `direction`, `confirmationTarget`, etc.), there must be test cases covering those variants. Edge cases like null returns and boundary values must also be covered.
 
-Coverage stops at the documented contract. Do not test inputs the method's contract disallows or that the parameter types already exclude (e.g., `null` where the parameter is typed as a string) — the no-defensive-programming rule applies to tests too. Flag such tests for removal. Inputs whose rejection IS part of the documented contract (a `@throws` condition, e.g. an empty or blank string where the doc says it throws) still require tests per R5 — only inputs excluded by the parameter types or disallowed by the contract are off-limits. An inherited `@throws` whose condition the implementation can never trigger must not exist: flag the tag for removal (`wdk-review-errors` E4) instead of asking for a test.
+Coverage stops at the documented contract. Do not test inputs the method's contract disallows or that the parameter types already exclude (e.g., `null` where the parameter is typed as a string) — the no-defensive-programming rule applies to tests too. Flag such tests for removal. Inputs whose rejection IS part of the documented contract (a `@throws` condition, e.g. an empty or blank string where the doc says it throws) still require tests — only inputs excluded by the parameter types or disallowed by the contract are off-limits. An inherited `@throws` whose condition the implementation can never trigger must not exist: flag the tag for removal instead of asking for a test.
 
 **Violation:**
 ```javascript
@@ -276,10 +276,10 @@ const SEED = 'cook voyage document eight skate token alien guide drink uncle ter
 - `afterEach` — cleanup (`dispose`, `clearMocks` if needed).
 - `afterAll` — teardown of what `beforeAll` set up.
 
-Put setup in a hook only when every test in the suite needs it; otherwise do it at the beginning of the tests that need it (R8).
+Put setup in a hook only when every test in the suite needs it; otherwise do it at the beginning of the tests that need it.
 
 ### Mock setup pattern
-Define mock function references at the top level. Configure return values inside individual tests, or in a hook when every test in the suite shares them (R8):
+Define mock function references at the top level. Configure return values inside individual tests, or in a hook when every test in the suite shares them:
 ```javascript
 import * as tronweb from 'tronweb'
 
@@ -300,7 +300,7 @@ Wiring a mock into the module factory, e.g., a constructor or `create` that retu
 
 Do not save and restore globally mocked functions (e.g., `global.fetch`) in unit tests — the real implementation is never used, so `afterEach` teardown that restores it is dead code.
 
-A component that doesn't interact with external services may be replaced by a test double only when it is an interface or an abstract class (e.g., a signer interface). Implement such a double as a plain dummy class (`class DummySigner { derive () { return this } async getAddress () { return 'dummy-address' } dispose () {} }`), not factory functions returning jest-mock object literals. A concrete class uses its real implementation, unless it interacts with external services (R9). The methods of a dummy class aren't jest mocks, so R2 doesn't apply to them; when a test must assert how the SUT calls one, use a jest mock function instead.
+A component that doesn't interact with external services may be replaced by a test double only when it is an interface or an abstract class (e.g., a signer interface). Implement such a double as a plain dummy class (`class DummySigner { derive () { return this } async getAddress () { return 'dummy-address' } dispose () {} }`), not factory functions returning jest-mock object literals. A concrete class uses its real implementation, unless it interacts with external services. The methods of a dummy class aren't jest mocks, so their calls aren't asserted with `toHaveBeenCalledWith`; when a test must assert how the SUT calls one, use a jest mock function instead.
 
 ### Test naming
 - Describe behavior, not implementation: `'should close and clean up connections'`, not `'should call wallet.cleanupConnections'`.
@@ -323,7 +323,7 @@ A component that doesn't interact with external services may be replaced by a te
 ## Integration Test Conventions
 
 ### Environment
-- Run on a local fork at a known block number (hardhat or an equivalent tool). Only when the chain or provider cannot be forked, run on a live testnet in a fully automated environment, with no manual steps (e.g., a faucet sends the needed tokens when the tests start). Never run against mainnet.
+- Run on a local fork at a known block number (hardhat or an equivalent tool), or on a local dev chain started from a fixed state. If the provider's API serves mainnet only, fork mainnet at the latest block when the tests start, request a live quote for the forked account, and execute it on the fork. Only when none of these is possible, run on a live testnet in a fully automated environment, with no manual steps (e.g., a faucet sends the needed tokens when the tests start). Never send a transaction to mainnet.
 - Minimize required environment variables — use internally set values where possible.
 - Integration tests must be atomic: one scenario per test.
 - Commit precompiled contract artifacts (`tests/artifacts/*.json`) — never compile contracts at test time.
@@ -347,14 +347,14 @@ A component that doesn't interact with external services may be replaced by a te
 
 ## Review Workflow
 
-1. **Assertions** — flag `typeof`, `toBeDefined`, `toBeGreaterThan`, `toMatch`, `expect.any()` where the concrete value can be determined, or missing `toHaveBeenCalledWith` arguments (R1, R2). `toBeUndefined()`, and `toBeInstanceOf(ErrorClass)` on a thrown error, are acceptable.
-2. **Mock boundaries** — only external-facing methods mocked; pure functions use real implementations (R9).
-3. **Test isolation** — each test exercises one method and never feeds a SUT output into the method under test, and duplicate tests / subsumed assertions are removed (R3); hooks hold only setup shared by every test in the suite, and never compute expected values with the SUT (R8); state reset per-test (on a testnet, tests independent without a reset).
-4. **Public components only** — no tests of internals; no access to `_`-prefixed members, private or protected, even to check internal state such as disposal (R4).
-5. **Errors** — every rejection asserts the error class, its `reason` when the class takes one, and its message (R5).
-6. **Return-value coverage** — every relevant field on returned objects is asserted (R6).
-7. **Equality** — `toBe` for primitives, `toEqual` only for deep objects/arrays (R7).
-8. **Coverage** — every new public method has tests (R10); parameter variants and edge cases covered, but nothing beyond the documented contract (R11).
+1. **Assertions** — flag `typeof`, `toBeDefined`, `toBeGreaterThan`, `toMatch`, `expect.any()` where the concrete value can be determined, or missing `toHaveBeenCalledWith` arguments. `toBeUndefined()`, and `toBeInstanceOf(ErrorClass)` on a thrown error, are acceptable.
+2. **Mock boundaries** — only external-facing methods mocked; pure functions use real implementations.
+3. **Test isolation** — each test exercises one method and never feeds a SUT output into the method under test, and duplicate tests / subsumed assertions are removed; hooks hold only setup shared by every test in the suite, and never compute expected values with the SUT; state reset per-test (on a testnet, tests independent without a reset).
+4. **Public components only** — no tests of internals; no access to `_`-prefixed members, private or protected, even to check internal state such as disposal.
+5. **Errors** — every rejection asserts the error class, its `reason` when the class takes one, and its message.
+6. **Return-value coverage** — every relevant field on returned objects is asserted.
+7. **Equality** — `toBe` for primitives, `toEqual` only for deep objects/arrays.
+8. **Coverage** — every new public method has tests; parameter variants and edge cases covered, but nothing beyond the documented contract.
 9. **Test data** — `DUMMY_`/`SCREAMING_CASE` naming, `dummy-` (not `mock-`) for placeholder strings, realistic SDK-shaped fixtures, real BIP-39 seed phrases.
 10. **Structure** — `tests/` directory, lifecycle hooks used correctly, constants scoped to where they're used, top-level mock refs configured per-test or in a hook shared by the whole suite, no global-mock teardown, dummy classes (not factories) as doubles, and only for interfaces and abstract classes.
-11. **Integration** — local fork at known block (an automated testnet only when no fork is possible, never mainnet), committed artifacts, infra started from jest setup, one scenario per test, independent on-chain verification, all fields asserted, distinct external recipient address.
+11. **Integration** — local fork at a known block, or a mainnet fork at the latest block for a mainnet-only provider API (an automated testnet only when neither is possible; never a mainnet transaction), committed artifacts, infra started from jest setup, one scenario per test, independent on-chain verification, all fields asserted, distinct external recipient address.
